@@ -6,3 +6,7 @@
 - When changing `[project].version` in `pyproject.toml`, update `src/hypster/_version.py` in the same change.
 - Keep `src/hypster/__init__.py` free of eager `importlib.metadata` imports; they significantly slow down `import hypster`.
 - Run `uv run pytest tests/test_version.py` after version-related changes.
+
+## Positioning And README Work
+
+- Keep public copy technical and concrete: lead with code and benefits, avoid salesy language, and preserve the FastAPI/FastMCP-style README shape.
