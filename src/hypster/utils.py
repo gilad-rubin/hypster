@@ -236,6 +236,19 @@ def _validate_metadata_depth(*, param_path: str, location: str, depth: int) -> N
         )
 
 
+def copy_containers(value: Any) -> Any:
+    """Copy nested dicts, lists, tuples and sets, keeping every other object as it is."""
+    if isinstance(value, dict):
+        return {key: copy_containers(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [copy_containers(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(copy_containers(item) for item in value)
+    if isinstance(value, set):
+        return set(value)
+    return value
+
+
 def same_recorded_value(left: Any, right: Any) -> bool:
     """Compare recorded values as JSON does: 1 equals 1.0 but not True, and a tuple equals a list."""
     if left is right:

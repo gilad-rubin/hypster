@@ -9,8 +9,8 @@ Rules are built into Hypster. You can construct fields and rules with `hypster.f
 from hypster import HP, Leaf, Rule, field, instantiate_with_params
 
 
-audience = field.select(["clinical", "operations"], name="audience")
-document_tag = field.multi_select(["drug_leaflet", "formulary"], name="document_tag")
+audience = field.select(["internal", "operations"], name="audience")
+document_tag = field.multi_select(["user_manual", "catalog"], name="document_tag")
 prompt = field.text(name="prompt", multiline=True)
 
 
@@ -20,11 +20,11 @@ def prompt_config(hp: HP) -> list[Rule[str]]:
         then=prompt,
         name="prompt_rules",
         default=[
-            audience.eq("clinical").then("Prefer protocol language."),
+            audience.eq("internal").then("Prefer protocol language."),
             Rule(
-                when=Leaf("document_tag", "in", ["formulary"]),
-                then="Use formulary wording.",
-                name="formulary",
+                when=Leaf("document_tag", "in", ["catalog"]),
+                then="Use catalog wording.",
+                name="catalog",
             ),
         ],
     )
@@ -50,13 +50,13 @@ assert run.value[0].then == "Prefer protocol language."
 assert run.params == {
     "prompt_rules": [
         {
-            "when": {"field": "audience", "operator": "=", "value": "clinical"},
+            "when": {"field": "audience", "operator": "=", "value": "internal"},
             "then": "Prefer protocol language.",
         },
         {
-            "when": {"field": "document_tag", "operator": "in", "value": ["formulary"]},
-            "then": "Use formulary wording.",
-            "name": "formulary",
+            "when": {"field": "document_tag", "operator": "in", "value": ["catalog"]},
+            "then": "Use catalog wording.",
+            "name": "catalog",
         },
     ]
 }
@@ -115,6 +115,8 @@ Default operators per type (`FieldSpec.operators`, populated from each `field.*`
 
 `.is_true()` and `.is_false()` both build an `"is"` leaf, differing only in the boolean value. There is no `.neq_in()`; the negated-membership method is `.not_in(values)`.
 
+`.is_in(...)` and `.not_in(...)` take a list of values, or a reference such as `{"ref": "user.region"}` that your rule evaluator resolves to a list. A bare string raises `TypeError`; write `["north"]`, not `"north"`.
+
 `FieldSpec` methods check the `operators` tuple before building a `Leaf`. Calling a method whose operator is outside the type's own list (for example `.gt(...)` on a `field.text(...)`) raises, naming the allowed set. Constructing `Leaf(...)` directly remains unrestricted — the deliberate escape hatch for custom operators:
 
 ```python
@@ -145,7 +147,7 @@ def prompt_config(hp: HP) -> list[Rule[dict[str, object]]]:
         name="prompt_rules",
         default=[
             Rule(
-                when=audience.eq("clinical"),
+                when=audience.eq("internal"),
                 then={"prompt": "Prefer protocol language.", "use_citations": True},
             )
         ],

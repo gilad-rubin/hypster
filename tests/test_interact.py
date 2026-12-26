@@ -596,17 +596,17 @@ def test_interact_snapshot_exposes_rules_metadata_for_notebook_renderer() -> Non
     ]
     default_rules = [
         Rule(
-            when=And(Leaf("audience", "=", "clinical")),
+            when=And(Leaf("audience", "=", "internal")),
             then={"prompt": "Prefer protocol language.", "use_citations": True},
-            name="clinical",
+            name="internal",
         )
     ]
 
     def config(hp: HP) -> Dict[str, list[Rule[Dict[str, Any]]]]:
         rules = hp.rules(
             when=[
-                field.select(["clinical", "operations"], name="audience"),
-                field.multi_select(["drug_leaflet", "formulary"], name="document_tag"),
+                field.select(["internal", "operations"], name="audience"),
+                field.multi_select(["user_manual", "catalog"], name="document_tag"),
             ],
             then=then_specs,
             name="prompt_rules",
@@ -629,10 +629,10 @@ def test_interact_snapshot_exposes_rules_metadata_for_notebook_renderer() -> Non
         {
             "when": {
                 "combinator": "and",
-                "conditions": [{"field": "audience", "operator": "=", "value": "clinical"}],
+                "conditions": [{"field": "audience", "operator": "=", "value": "internal"}],
             },
             "then": {"prompt": "Prefer protocol language.", "use_citations": True},
-            "name": "clinical",
+            "name": "internal",
         }
     ]
 
@@ -640,7 +640,7 @@ def test_interact_snapshot_exposes_rules_metadata_for_notebook_renderer() -> Non
 def test_interact_widget_round_trips_rules_action_values() -> None:
     def config(hp: HP) -> Dict[str, list[Rule[str]]]:
         rules = hp.rules(
-            when=[field.select(["clinical", "operations"], name="audience")],
+            when=[field.select(["internal", "operations"], name="audience")],
             then=field.text(name="prompt", multiline=True),
             name="prompt_rules",
         )
@@ -806,3 +806,147 @@ def test_interact_rederives_a_pin_in_a_reopened_group() -> None:
 
     assert result.value == {"x": 1, "size": "base", "z": 20}
     assert result.params == {"group.x": 1, "size": "base", "group.z": 20}
+
+
+def test_interact_state_shares_no_list_with_its_caller() -> None:
+    def config(hp: HP) -> Dict[str, Any]:
+        return {"size": hp.int(1, name="size"), "tags": hp.multi_text(["a"], name="tags")}
+
+    seed = ["seeded"]
+    result = interact(config, values={"tags": seed})
+    seed.append("later")
+    result.params["tags"].append("later")
+    result.snapshot["draft_values"]["tags"].append("later")
+    result.snapshot["selected_params"]["tags"].append("later")
+
+    assert result.params["tags"] == result.snapshot["draft_values"]["tags"] == ["seeded"]
+    result.dispatch({"protocol_version": 1, "type": "reset"})
+    assert result.params["tags"] == ["seeded"]
+
+    edited = ["edited"]
+    result.dispatch(_set("tags", edited))
+    edited.append("later")
+    result.dispatch(_set("size", 2))
+    assert result.params == {"size": 2, "tags": ["edited"]}
+
+
+_USER_VALUES = [
+    pytest.param(lambda hp: hp.select(["a", "b"], name="p"), "custom", "custom", id="select-custom"),
+    pytest.param(lambda hp: hp.select({"a": 1, "b": 2}, name="p"), "custom", "custom", id="select-dict-custom"),
+    pytest.param(
+        lambda hp: hp.multi_select(["a", "b"], name="p"), ["b", "custom"], ["b", "custom"], id="multi_select-custom"
+    ),
+    pytest.param(lambda hp: hp.float(0.5, name="p"), 1, 1.0, id="float-from-int"),
+    pytest.param(lambda hp: hp.multi_float([0.5], name="p"), [1, 2.5], [1.0, 2.5], id="multi_float-from-int"),
+    pytest.param(lambda hp: hp.int(5, name="p"), 7.0, 7, id="int-from-float"),
+    pytest.param(lambda hp: hp.multi_int([5], name="p"), [7.0], [7], id="multi_int-from-float"),
+]
+
+
+@pytest.mark.parametrize("seeded", [True, False], ids=["seeded", "set"])
+@pytest.mark.parametrize("declare, value, recorded", _USER_VALUES)
+def test_interact_upstream_edit_keeps_every_user_value_hp_accepts(
+    declare: Any, value: Any, recorded: Any, seeded: bool
+) -> None:
+    def config(hp: HP) -> Dict[str, Any]:
+        return {"size": hp.int(1, name="size"), "p": declare(hp)}
+
+    result = interact(config, values={"p": value} if seeded else None)
+    if not seeded:
+        result.dispatch(_set("p", value))
+    assert result.params == {"size": 1, "p": recorded}
+
+    snapshot = result.dispatch(_set("size", 2))
+
+    assert snapshot["draft_values"]["p"] == value
+    assert result.params == instantiate_with_params(config, values={"size": 2, "p": value}).params
+    assert result.params == {"size": 2, "p": recorded}
+
+    result.dispatch(_set("size", 1))
+    assert result.params == {"size": 1, "p": recorded}
+
+
+def test_interact_custom_choice_yields_where_options_are_closed_and_returns_after() -> None:
+    def config(hp: HP) -> Dict[str, Any]:
+        closed = hp.bool(False, name="closed")
+        return {"closed": closed, "model": hp.select(["a", "b"], name="model", options_only=closed)}
+
+    result = interact(config, values={"model": "custom"})
+
+    snapshot = result.dispatch(_set("closed", True))
+    assert snapshot["status"] == "applied"
+    assert result.params == {"closed": True, "model": "a"}
+
+    result.dispatch(_set("closed", False))
+    assert result.params == {"closed": False, "model": "custom"}
+
+
+def test_interact_custom_choice_waits_while_a_branch_pins_that_parameter() -> None:
+    def child(hp: HP) -> str:
+        return hp.select(["a", "b"], name="model")
+
+    def config(hp: HP) -> Dict[str, Any]:
+        mode = hp.select(["open", "pinned"], name="mode")
+        model = hp.nest(child, name="child", values={"model": "b"} if mode == "pinned" else None)
+        return {"mode": mode, "model": model, "later": hp.int(0, name="later")}
+
+    result = interact(config)
+    result.dispatch(_set("child.model", "custom"))
+
+    snapshot = result.dispatch(_set("mode", "pinned"))
+    assert snapshot["status"] == "applied"
+    assert snapshot["draft_values"] == result.params == {"mode": "pinned", "child.model": "b", "later": 0}
+
+    result.dispatch(_set("later", 1))
+    result.dispatch(_set("mode", "open"))
+    assert result.params == {"mode": "open", "child.model": "custom", "later": 1}
+
+
+def test_interact_multi_select_drops_a_listed_choice_the_new_options_lack() -> None:
+    def config(hp: HP) -> Dict[str, Any]:
+        full = hp.bool(True, name="full")
+        tools = hp.multi_select(["read", "write"] if full else ["read"], name="tools", default=["read"])
+        return {"full": full, "tools": tools}
+
+    result = interact(config)
+    result.dispatch(_set("tools", ["read", "write"]))
+
+    result.dispatch(_set("full", False))
+    assert result.params == {"full": False, "tools": ["read"]}
+
+    result.dispatch(_set("full", True))
+    assert result.params == {"full": True, "tools": ["read", "write"]}
+
+
+def test_interact_seeded_listed_choice_falls_back_when_its_branch_opens_and_then_narrows() -> None:
+    def config(hp: HP) -> Dict[str, Any]:
+        mode = hp.select(["off", "wide", "narrow"], name="mode")
+        if mode == "off":
+            return {"mode": mode}
+        return {"mode": mode, "model": hp.select(["a", "b"] if mode == "wide" else ["a"], name="model")}
+
+    result = interact(config, values={"model": "b"}, on_unknown="ignore")
+
+    result.dispatch(_set("mode", "wide"))
+    assert result.params == {"mode": "wide", "model": "b"}
+    result.dispatch(_set("mode", "narrow"))
+    assert result.params == {"mode": "narrow", "model": "a"}
+
+
+def test_interact_reports_a_config_error_instead_of_replacing_the_user_value() -> None:
+    def config(hp: HP) -> Dict[str, Any]:
+        size = hp.int(1, name="size")
+        rate = hp.float(0.5, name="rate")
+        if size * rate > 10:
+            raise ValueError("size times rate is too large")
+        return {"size": size, "rate": rate}
+
+    result = interact(config)
+    result.dispatch(_set("rate", 4.0))
+
+    snapshot = result.dispatch(_set("size", 5))
+
+    assert snapshot["status"] == "error"
+    assert snapshot["error"]["message"] == "size times rate is too large"
+    result.dispatch(_set("size", 2))
+    assert result.params == {"size": 2, "rate": 4.0}

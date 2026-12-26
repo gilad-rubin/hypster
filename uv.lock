@@ -371,6 +371,7 @@ dev = [
     { name = "pytest" },
     { name = "pytest-codspeed" },
     { name = "pytest-cov" },
+    { name = "pyyaml" },
     { name = "ruff" },
 ]
 lint = [
@@ -383,6 +384,7 @@ test = [
     { name = "pytest" },
     { name = "pytest-codspeed" },
     { name = "pytest-cov" },
+    { name = "pyyaml" },
 ]
 
 [package.metadata]
@@ -405,6 +407,7 @@ dev = [
     { name = "pytest", specifier = ">=6.0" },
     { name = "pytest-codspeed", specifier = ">=4.0.0" },
     { name = "pytest-cov", specifier = ">=4.0" },
+    { name = "pyyaml", specifier = ">=6.0" },
     { name = "ruff", specifier = ">=0.1.0" },
 ]
 lint = [
@@ -417,6 +420,7 @@ test = [
     { name = "pytest", specifier = ">=6.0" },
     { name = "pytest-codspeed", specifier = ">=4.0.0" },
     { name = "pytest-cov", specifier = ">=4.0" },
+    { name = "pyyaml", specifier = ">=6.0" },
 ]
 
 [[package]]

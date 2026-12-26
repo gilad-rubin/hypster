@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from typing import Any
+
+from hypster.utils import copy_containers
 
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
@@ -34,9 +36,9 @@ class SchemaField:
     multi_valued: bool = False
     possible_values: list[str] | None = None
     unit: str | None = None
-    # Requiredness lives ON the field (PRD 0027 in superposition): a consumer
-    # that gates on required fields reads this flag, so renaming a field can
-    # never orphan its requiredness in a parallel key list. NOT emitted by
+    # Requiredness lives ON the field: a consumer that gates on required
+    # fields reads this flag, so renaming a field can never orphan its
+    # requiredness in a parallel key list. NOT emitted by
     # ``to_json_schema`` — JSON Schema expresses required as an array on the
     # PARENT object, so schema assemblers read the flag and build that array.
     required: bool = False
@@ -150,13 +152,13 @@ def _is_date(value: Any) -> bool:
 
 
 def coerce_schema_fields(raw: list) -> list[SchemaField]:
-    """Coerce a list of SchemaField objects or dicts into SchemaField objects."""
+    """Coerce SchemaField objects or dicts into SchemaField objects that share no list with ``raw``."""
     result = []
     for i, item in enumerate(raw):
         if isinstance(item, SchemaField):
-            result.append(item)
+            result.append(replace(item, possible_values=copy_containers(item.possible_values)))
         elif isinstance(item, dict):
-            result.append(SchemaField.from_dict(item))
+            result.append(SchemaField.from_dict(copy_containers(item)))
         else:
             raise ValueError(f"schema[{i}]: expected a SchemaField or dict, got {type(item).__name__}")
     return result

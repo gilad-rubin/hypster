@@ -1,7 +1,9 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Generic, TypeVar
+
+from hypster.utils import copy_containers
 
 T = TypeVar("T")
 
@@ -116,14 +118,22 @@ def _node_from_dict(data: dict[str, Any]) -> Condition:
     return Leaf.from_dict(data)
 
 
+def _copy_condition(condition: Condition) -> Condition:
+    if isinstance(condition, Leaf):
+        return replace(condition, value=copy_containers(condition.value))
+    if isinstance(condition, Group):
+        return replace(condition, conditions=tuple(_copy_condition(c) for c in condition.conditions))
+    return condition
+
+
 def coerce_rules(raw: list) -> list[Rule]:
-    """Coerce a list of Rule objects or rule dicts into Rule objects."""
+    """Coerce Rule objects or rule dicts into Rule objects that share no dict or list with ``raw``."""
     result = []
     for i, item in enumerate(raw):
         if isinstance(item, Rule):
-            result.append(item)
+            result.append(replace(item, when=_copy_condition(item.when), then=copy_containers(item.then)))
         elif isinstance(item, dict):
-            result.append(Rule.from_dict(item))
+            result.append(Rule.from_dict(copy_containers(item)))
         else:
             raise ValueError(f"rules[{i}]: expected a Rule or dict, got {type(item).__name__}")
     return result

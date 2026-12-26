@@ -8,8 +8,8 @@ from hypster.explore import explore
 
 def _make_fields():
     return [
-        field.multi_select(["drug_leaflet", "formulary"], name="document_tag"),
-        field.select(["NICU", "ER", "ICU"], name="document_station"),
+        field.multi_select(["user_manual", "catalog"], name="document_tag"),
+        field.select(["north", "south", "west"], name="document_region"),
         field.bool(name="vision_page_presence"),
     ]
 
@@ -20,9 +20,9 @@ THEN_PROMPT = field.text(name="prompt", multiline=True)
 def _sample_rules():
     return [
         Rule(
-            when=And(Leaf("document_tag", "in", ["drug_leaflet"])),
-            then="Drug dosing instructions",
-            name="drug_leaflet",
+            when=And(Leaf("document_tag", "in", ["user_manual"])),
+            then="Setup instructions",
+            name="user_manual",
         ),
     ]
 
@@ -74,16 +74,16 @@ def test_rules_returns_list_of_rule_objects():
     assert isinstance(result, list)
     assert len(result) == 1
     assert isinstance(result[0], Rule)
-    assert result[0].name == "drug_leaflet"
+    assert result[0].name == "user_manual"
 
 
 def test_rules_are_builtin_without_hyperrules_dependency():
-    document_tag = field.multi_select(["drug_leaflet", "formulary"], name="document_tag")
-    rule = document_tag.is_in(["formulary"]).then("Use formulary language")
+    document_tag = field.multi_select(["user_manual", "catalog"], name="document_tag")
+    rule = document_tag.is_in(["catalog"]).then("Use catalog language")
 
     assert rule.to_dict() == {
-        "when": {"field": "document_tag", "operator": "in", "value": ["formulary"]},
-        "then": "Use formulary language",
+        "when": {"field": "document_tag", "operator": "in", "value": ["catalog"]},
+        "then": "Use catalog language",
     }
 
 
@@ -232,11 +232,11 @@ def test_rules_override_with_values():
 
     from hypster.core import instantiate
 
-    new_rules = [{"when": {"field": "document_station", "operator": "=", "value": "ER"}, "then": "ER protocol"}]
+    new_rules = [{"when": {"field": "document_region", "operator": "=", "value": "north"}, "then": "North wording"}]
     result = instantiate(config, values={"additions": new_rules})
     assert len(result) == 1
     assert isinstance(result[0], Rule)
-    assert result[0].then == "ER protocol"
+    assert result[0].then == "North wording"
 
 
 def test_rules_selected_value_is_serializable():
@@ -295,3 +295,28 @@ def test_fieldspec_without_declared_operators_is_unrestricted():
 def test_leaf_direct_construction_stays_unrestricted():
     leaf = Leaf("label", ">", "x")
     assert leaf.operator == ">"
+
+
+@pytest.mark.parametrize("method, operator", [("is_in", "in"), ("not_in", "not_in")])
+def test_membership_condition_keeps_a_reference(method, operator):
+    region = field.select(["north", "south"], name="region")
+    reference = {"ref": "user.region"}
+
+    assert getattr(region, method)(reference) == Leaf("region", operator, reference)
+    assert getattr(region, method)(["north", reference]) == Leaf("region", operator, ["north", reference])
+
+
+@pytest.mark.parametrize("method", ["is_in", "not_in"])
+@pytest.mark.parametrize("operand", ["north", b"north", {"path": "user.region"}, {"ref": 1}, {"ref": "a", "b": 1}])
+def test_membership_condition_refuses_an_operand_it_would_split(method, operand):
+    region = field.select(["north", "south"], name="region")
+
+    with pytest.raises(TypeError, match="expected a list of values"):
+        getattr(region, method)(operand)
+
+
+@pytest.mark.parametrize("operand", [["north", "south"], ("north", "south"), dict.fromkeys(["north", "south"]).keys()])
+def test_membership_condition_lists_a_collection_of_values(operand):
+    region = field.select(["north", "south"], name="region")
+
+    assert region.is_in(operand) == Leaf("region", "in", ["north", "south"])

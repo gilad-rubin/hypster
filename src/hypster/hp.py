@@ -22,6 +22,7 @@ from .hp_calls import (
 from .rules import coerce_rules, rules_to_jsonable
 from .schema_field import coerce_schema_fields, schema_fields_to_jsonable
 from .utils import (
+    copy_containers,
     normalize_values,
     same_recorded_value,
     validate_config_func_signature,
@@ -140,7 +141,7 @@ class HP:
 
     def _record_parameter(self, **event: Any) -> None:
         if self.parameter_tracker is not None:
-            self.parameter_tracker.record_parameter(**event)
+            self.parameter_tracker.record_parameter(**copy_containers(event))
 
     def _record_nest(self, **event: Any) -> None:
         if self.parameter_tracker is not None:

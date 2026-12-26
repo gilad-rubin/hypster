@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import json
 from typing import Any, Dict
 
 import pytest
 
-from hypster import HP, instantiate, instantiate_with_params
+from hypster import HP, Leaf, Rule, SchemaField, field, instantiate, instantiate_with_params
 
 
 def test_instantiate_with_params_returns_value_and_replayable_selected_params() -> None:
@@ -96,3 +97,92 @@ def test_instantiate_with_params_observes_rich_parameter_events_without_changing
             "metadata": {"owner": "retrieval"},
         }
     ]
+
+
+def _rule_default() -> list:
+    return [Rule(when=Leaf("tier", "in", ["gold"]), then={"tags": ["short"]})]
+
+
+def _schema_default() -> list:
+    return [SchemaField(key="status", value_type="enum", possible_values=["paid", "unpaid"])]
+
+
+MUTATIONS = [
+    pytest.param(lambda hp, d: hp.multi_int(d, name="p"), [1], lambda v: v.append(2), id="multi_int"),
+    pytest.param(lambda hp, d: hp.multi_float(d, name="p"), [1.5], lambda v: v.append(2.5), id="multi_float"),
+    pytest.param(lambda hp, d: hp.multi_text(d, name="p"), ["a"], lambda v: v.append("b"), id="multi_text"),
+    pytest.param(lambda hp, d: hp.multi_bool(d, name="p"), [True], lambda v: v.clear(), id="multi_bool"),
+    pytest.param(
+        lambda hp, d: hp.multi_select(["s", "r"], default=d, options_only=True, name="p"),
+        ["s"],
+        lambda v: v.append("always"),
+        id="multi_select-list",
+    ),
+    pytest.param(
+        lambda hp, d: hp.multi_select({"s": [1], "r": [2]}, default=d, name="p"),
+        ["s"],
+        lambda v: v.append("always"),
+        id="multi_select-dict",
+    ),
+    pytest.param(
+        lambda hp, d: hp.rules(when=[], then=field.text(name="tags"), default=d, name="p"),
+        _rule_default(),
+        lambda v: v[0].then["tags"].append("long"),
+        id="rules-payload",
+    ),
+    pytest.param(
+        lambda hp, d: hp.rules(when=[], then=field.text(name="tags"), default=d, name="p"),
+        _rule_default(),
+        lambda v: v[0].when.value.append("silver"),
+        id="rules-condition",
+    ),
+    pytest.param(
+        lambda hp, d: hp.schema(default=d, name="p"),
+        _schema_default(),
+        lambda v: v[0].possible_values.append("overdue"),
+        id="schema",
+    ),
+]
+
+
+@pytest.mark.parametrize("declare, default, mutate", MUTATIONS)
+def test_changing_a_returned_value_leaves_params_default_and_values_alone(declare: Any, default: Any, mutate: Any):
+    def untouched(hp: HP) -> Any:
+        return declare(hp, default)
+
+    def mutating(hp: HP) -> Any:
+        value = declare(hp, default)
+        mutate(value)
+        return value
+
+    clean = instantiate_with_params(untouched)
+    expected = json.dumps(clean.params)
+
+    first = instantiate_with_params(mutating)
+    values = json.loads(expected)
+    replay = instantiate_with_params(mutating, values=values)
+
+    assert first.value != clean.value
+    assert first.value == replay.value
+    assert json.dumps(first.params) == json.dumps(replay.params) == json.dumps(values) == expected
+    assert json.dumps(instantiate_with_params(untouched).params) == expected
+
+
+def test_a_recorded_event_shares_no_list_with_the_config_or_another_tracker():
+    class MutatingTracker:
+        def record_parameter(self, *, selected_value: Any, **event: Any) -> None:
+            self.default_value = event["default_value"]
+            selected_value.append(99)
+
+    shared_default = [1, 2]
+
+    def config(hp: HP) -> list[int]:
+        return hp.multi_int(shared_default, name="p")
+
+    tracker = MutatingTracker()
+    output = instantiate_with_params(config, tracker=tracker)
+    shared_default.append(3)
+
+    assert output.value == [1, 2]
+    assert output.params == {"p": [1, 2]}
+    assert tracker.default_value == [1, 2]

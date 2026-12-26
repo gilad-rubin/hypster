@@ -4,8 +4,8 @@ Usage::
 
     from hypster import field
 
-    tag = field.multi_select(["drug_leaflet", "formulary"], name="document_tag")
-    station = field.select(["NICU", "ER", "ICU"], name="document_station")
+    tag = field.multi_select(["user_manual", "catalog"], name="document_tag")
+    region = field.select(["north", "south", "west"], name="document_region")
     has_images = field.bool(name="has_images")
 """
 
