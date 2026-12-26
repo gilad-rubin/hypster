@@ -141,7 +141,7 @@ The notebook UI supports `hp.rules()` parameters. It renders the current rules, 
 ```python
 from hypster import HP, Rule, field, interact
 
-audience = field.select(["clinical", "operations"], name="audience")
+audience = field.select(["internal", "operations"], name="audience")
 prompt = field.text(name="prompt", multiline=True)
 
 def prompt_config(hp: HP) -> list[Rule[str]]:
@@ -149,7 +149,7 @@ def prompt_config(hp: HP) -> list[Rule[str]]:
         when=[audience],
         then=prompt,
         name="prompt_rules",
-        default=[audience.eq("clinical").then("Prefer protocol language.")],
+        default=[audience.eq("internal").then("Prefer protocol language.")],
     )
 
 result = interact(prompt_config)

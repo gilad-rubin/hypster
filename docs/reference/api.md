@@ -421,7 +421,7 @@ Selects a list of declarative WHEN/THEN rules as a config value. `when` is a lis
 ```python
 from hypster import HP, Rule, field
 
-audience = field.select(["clinical", "operations"], name="audience")
+audience = field.select(["internal", "operations"], name="audience")
 prompt = field.text(name="prompt", multiline=True)
 
 def config(hp: HP) -> list[Rule[str]]:
@@ -429,7 +429,7 @@ def config(hp: HP) -> list[Rule[str]]:
         when=[audience],
         then=prompt,
         name="prompt_rules",
-        default=[audience.eq("clinical").then("Prefer protocol language.")],
+        default=[audience.eq("internal").then("Prefer protocol language.")],
     )
 ```
 {% endcode %}

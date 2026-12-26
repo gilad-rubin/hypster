@@ -111,8 +111,8 @@ test("renders every current snapshot parameter kind from snake_case data", () =>
   ];
   const rules = [
     {
-      when: { field: "audience", operator: "=", value: "clinical" },
-      then: "Use clinical language",
+      when: { field: "audience", operator: "=", value: "internal" },
+      then: "Use internal language",
     },
   ];
   const parameters = [
@@ -129,7 +129,7 @@ test("renders every current snapshot parameter kind from snake_case data", () =>
     parameter("rules", "routing_rules", rules, {
       metadata: {
         field_specs: [
-          { type: "select", name: "audience", options: ["clinical"], operators: ["="] },
+          { type: "select", name: "audience", options: ["internal"], operators: ["="] },
         ],
         then_specs: [{ type: "text", name: "prompt", operators: ["=", "contains"] }],
         combinators: ["and"],

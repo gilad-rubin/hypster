@@ -34,9 +34,9 @@ class SchemaField:
     multi_valued: bool = False
     possible_values: list[str] | None = None
     unit: str | None = None
-    # Requiredness lives ON the field (PRD 0027 in superposition): a consumer
-    # that gates on required fields reads this flag, so renaming a field can
-    # never orphan its requiredness in a parallel key list. NOT emitted by
+    # Requiredness lives ON the field: a consumer that gates on required
+    # fields reads this flag, so renaming a field can never orphan its
+    # requiredness in a parallel key list. NOT emitted by
     # ``to_json_schema`` — JSON Schema expresses required as an array on the
     # PARENT object, so schema assemblers read the flag and build that array.
     required: bool = False

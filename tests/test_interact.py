@@ -596,17 +596,17 @@ def test_interact_snapshot_exposes_rules_metadata_for_notebook_renderer() -> Non
     ]
     default_rules = [
         Rule(
-            when=And(Leaf("audience", "=", "clinical")),
+            when=And(Leaf("audience", "=", "internal")),
             then={"prompt": "Prefer protocol language.", "use_citations": True},
-            name="clinical",
+            name="internal",
         )
     ]
 
     def config(hp: HP) -> Dict[str, list[Rule[Dict[str, Any]]]]:
         rules = hp.rules(
             when=[
-                field.select(["clinical", "operations"], name="audience"),
-                field.multi_select(["drug_leaflet", "formulary"], name="document_tag"),
+                field.select(["internal", "operations"], name="audience"),
+                field.multi_select(["user_manual", "catalog"], name="document_tag"),
             ],
             then=then_specs,
             name="prompt_rules",
@@ -629,10 +629,10 @@ def test_interact_snapshot_exposes_rules_metadata_for_notebook_renderer() -> Non
         {
             "when": {
                 "combinator": "and",
-                "conditions": [{"field": "audience", "operator": "=", "value": "clinical"}],
+                "conditions": [{"field": "audience", "operator": "=", "value": "internal"}],
             },
             "then": {"prompt": "Prefer protocol language.", "use_citations": True},
-            "name": "clinical",
+            "name": "internal",
         }
     ]
 
@@ -640,7 +640,7 @@ def test_interact_snapshot_exposes_rules_metadata_for_notebook_renderer() -> Non
 def test_interact_widget_round_trips_rules_action_values() -> None:
     def config(hp: HP) -> Dict[str, list[Rule[str]]]:
         rules = hp.rules(
-            when=[field.select(["clinical", "operations"], name="audience")],
+            when=[field.select(["internal", "operations"], name="audience")],
             then=field.text(name="prompt", multiline=True),
             name="prompt_rules",
         )
