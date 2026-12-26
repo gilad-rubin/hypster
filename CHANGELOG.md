@@ -5,6 +5,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-26
+
 ### Added
 - `SchemaField.may_be_empty`: whether an explicit empty value (`None`, a blank string or an empty list) is one of the field's values. It round-trips through `to_dict`/`from_dict` (left out of the dict when false, so existing pins stay byte-stable), appears in `explore`'s `schema_fields` metadata and in `@hypster/react`'s `SchemaField` type and schema summary, and makes `to_json_schema()` admit `null`. A non-boolean value is refused when the field is built.
 - `SchemaField.check(value)`: why a value is not one of the field's values (empty where it may not be, wrong type, outside `possible_values`), naming the field, or `None` when it is.
