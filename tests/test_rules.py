@@ -295,3 +295,28 @@ def test_fieldspec_without_declared_operators_is_unrestricted():
 def test_leaf_direct_construction_stays_unrestricted():
     leaf = Leaf("label", ">", "x")
     assert leaf.operator == ">"
+
+
+@pytest.mark.parametrize("method, operator", [("is_in", "in"), ("not_in", "not_in")])
+def test_membership_condition_keeps_a_reference(method, operator):
+    region = field.select(["north", "south"], name="region")
+    reference = {"ref": "user.region"}
+
+    assert getattr(region, method)(reference) == Leaf("region", operator, reference)
+    assert getattr(region, method)(["north", reference]) == Leaf("region", operator, ["north", reference])
+
+
+@pytest.mark.parametrize("method", ["is_in", "not_in"])
+@pytest.mark.parametrize("operand", ["north", b"north", {"path": "user.region"}, {"ref": 1}, {"ref": "a", "b": 1}])
+def test_membership_condition_refuses_an_operand_it_would_split(method, operand):
+    region = field.select(["north", "south"], name="region")
+
+    with pytest.raises(TypeError, match="expected a list of values"):
+        getattr(region, method)(operand)
+
+
+@pytest.mark.parametrize("operand", [["north", "south"], ("north", "south"), dict.fromkeys(["north", "south"]).keys()])
+def test_membership_condition_lists_a_collection_of_values(operand):
+    region = field.select(["north", "south"], name="region")
+
+    assert region.is_in(operand) == Leaf("region", "in", ["north", "south"])
