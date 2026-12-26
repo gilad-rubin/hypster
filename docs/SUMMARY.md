@@ -61,6 +61,7 @@
 
 * [Upgrade From 0.7 To 0.8](migration/upgrade-0.7-to-0.8.md)
 * [Upgrade From 0.8 To 0.9](migration/upgrade-0.8-to-0.9.md)
+* [Upgrade From 0.9 To 0.10](migration/upgrade-0.9-to-0.10.md)
 
 ## Contributing
 

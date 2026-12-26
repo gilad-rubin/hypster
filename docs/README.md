@@ -49,15 +49,22 @@ uv add hypster
 
 {% code overflow="wrap" %}
 ```python
+from dataclasses import dataclass
+
 from hypster import HP
-from my_app.llms import LLMClient
 
 
-def llm_config(hp: HP) -> LLMClient:
+@dataclass
+class LLMSettings:
+    model_name: str
+    temperature: float
+
+
+def llm_config(hp: HP) -> LLMSettings:
     model_name = hp.select(["gpt-5.5", "gpt-5.5-mini"], name="model_name")
     temperature = hp.float(0.0, name="temperature", min=0.0, max=1.0)
 
-    return LLMClient(model_name=model_name, temperature=temperature)
+    return LLMSettings(model_name=model_name, temperature=temperature)
 ```
 {% endcode %}
 {% endstep %}
@@ -70,6 +77,9 @@ def llm_config(hp: HP) -> LLMClient:
 from hypster import explore
 
 explore(llm_config)
+# llm_config
+# ├── model_name: select = "gpt-5.5"  (options: ["gpt-5.5", "gpt-5.5-mini"])
+# └── temperature: float = 0.0  (0.0-1.0)
 ```
 {% endcode %}
 {% endstep %}
@@ -81,17 +91,18 @@ explore(llm_config)
 ```python
 from hypster import instantiate
 
-llm = instantiate(llm_config, values={"model_name": "gpt-5.5", "temperature": 0.7})
+settings = instantiate(llm_config, values={"model_name": "gpt-5.5-mini", "temperature": 0.7})
 ```
 {% endcode %}
 {% endstep %}
 
 {% step %}
-**Execute!**
+**Use the result**
 
 {% code overflow="wrap" %}
 ```python
-llm.invoke("What is Hypster?")
+print(settings)
+# LLMSettings(model_name='gpt-5.5-mini', temperature=0.7)
 ```
 {% endcode %}
 {% endstep %}
