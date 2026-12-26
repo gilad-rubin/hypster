@@ -236,7 +236,7 @@ def test_rules_override_with_values():
     result = instantiate(config, values={"additions": new_rules})
     assert len(result) == 1
     assert isinstance(result[0], Rule)
-    assert result[0].then == "ER protocol"
+    assert result[0].then == "North wording"
 
 
 def test_rules_selected_value_is_serializable():
