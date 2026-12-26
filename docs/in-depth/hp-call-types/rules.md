@@ -115,6 +115,8 @@ Default operators per type (`FieldSpec.operators`, populated from each `field.*`
 
 `.is_true()` and `.is_false()` both build an `"is"` leaf, differing only in the boolean value. There is no `.neq_in()`; the negated-membership method is `.not_in(values)`.
 
+`.is_in(...)` and `.not_in(...)` take a list of values, or a reference such as `{"ref": "user.region"}` that your rule evaluator resolves to a list. A bare string raises `TypeError`; write `["north"]`, not `"north"`.
+
 `FieldSpec` methods check the `operators` tuple before building a `Leaf`. Calling a method whose operator is outside the type's own list (for example `.gt(...)` on a `field.text(...)`) raises, naming the allowed set. Constructing `Leaf(...)` directly remains unrestricted — the deliberate escape hatch for custom operators:
 
 ```python

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -34,11 +35,13 @@ class FieldSpec:
     def neq(self, value: Any) -> Leaf:
         return self._leaf("!=", value)
 
-    def is_in(self, values: list | tuple) -> Leaf:
-        return self._leaf("in", list(values))
+    def is_in(self, values: list | tuple | dict[str, str]) -> Leaf:
+        """Match any of ``values``: a list, or a reference such as ``{"ref": "user.region"}``."""
+        return self._leaf("in", _membership_operand(values))
 
-    def not_in(self, values: list | tuple) -> Leaf:
-        return self._leaf("not_in", list(values))
+    def not_in(self, values: list | tuple | dict[str, str]) -> Leaf:
+        """Match none of ``values``: a list, or a reference such as ``{"ref": "user.region"}``."""
+        return self._leaf("not_in", _membership_operand(values))
 
     def is_true(self) -> Leaf:
         return self._leaf("is", True)
@@ -82,6 +85,15 @@ class FieldSpec:
                 f"Operator {operator!r} is not valid for a {self.type!r} field (allowed: {', '.join(self.operators)})"
             )
         return Leaf(self._require_name(), operator, value)
+
+
+def _membership_operand(values: Any) -> Any:
+    if isinstance(values, Mapping):
+        if set(values) == {"ref"} and isinstance(values["ref"], str):
+            return dict(values)
+    elif not isinstance(values, (str, bytes)):
+        return list(values)
+    raise TypeError(f'expected a list of values or a reference {{"ref": "<path>"}}, got {values!r}')
 
 
 def resolve_then_spec(then: Any) -> FieldSpec | list[FieldSpec]:

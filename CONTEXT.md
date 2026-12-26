@@ -184,6 +184,7 @@ _Avoid_: exploration error, validation error
 - **Branch Choice Memory** is in-memory state scoped to one **Interactive Result**; it is not persisted or shared across fresh interactive sessions.
 - When an **Interactive Action** re-derives a downstream parameter, the interactive controller chooses the most recent compatible value from exact-context **Branch Choice Memory**, then the parameter's compatible **User Value**, then the parameter default as the current run computes it, then the first available option when the parameter kind supports option fallback.
 - A **Draft Value** that is not a **User Value** (a displayed default, or a fallback forced because an option list narrowed) is re-derived on every **Interactive Action** and never enters **Branch Choice Memory**, so a default computed from an upstream choice follows that choice, as it does in `instantiate`.
+- A remembered or **User Value** is compatible when the backend accepts it for that parameter in the current run, so a custom **Select Choice** survives while `options_only=False`; a choice picked from an option list must also still be listed.
 - Incompatible remembered values are skipped rather than treated as errors.
 - **Branch Choice Memory** applies to nested parameters by **Parameter Path**.
 - Reset restores the **Interactive Baseline**, clears later branch memory, pending edits and **User Values** other than seed values, and applies that restored state immediately.

@@ -1,19 +1,21 @@
 from __future__ import annotations
 
 import importlib.util
+from contextlib import suppress
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, Dict, Generic, Mapping, Optional, TypeVar
 
 from hypster._execution import (
     reject_removed_execution_argument_containers,
     reject_reserved_execution_arguments,
 )
-from hypster.core import ConfigFunc, UnknownPolicy, instantiate_with_params
+from hypster.core import ConfigFunc, ParamsTracker, UnknownPolicy, _run_config, instantiate_with_params
 from hypster.explore import ConfigSchema, ParameterInfo, explore
 from hypster.hp_calls import NestedValueConflictError
-from hypster.utils import normalize_values
+from hypster.utils import copy_containers, normalize_values
 
-from .branch_memory import BranchChoiceMemory, is_compatible_value
+from .branch_memory import BranchChoiceMemory
 
 T = TypeVar("T")
 
@@ -58,6 +60,11 @@ def _context_for(parameters: list[ParameterInfo], values: Mapping[str, Any], pat
     return context
 
 
+def _listed_choices(parameter: ParameterInfo, value: Any) -> list[Any]:
+    choices = value if isinstance(value, list) else [value]
+    return [choice for choice in choices if choice in (parameter.options or [])]
+
+
 @dataclass
 class InteractiveError:
     kind: str
@@ -96,11 +103,12 @@ class InteractiveSession(Generic[T]):
         # narrowed option list) and is re-derived on each action.
         self._seed_values: Dict[str, Any] = {}
         self._user_values: Dict[str, Any] = {}
+        self._picked_options: Dict[str, list[Any]] = {}
         self._value: T
         self._draft_error: InteractiveError | None = None
         self._applied_error: InteractiveError | None = None
         self._memory = BranchChoiceMemory()
-        self._initialize(normalize_values(dict(self.values or {})))
+        self._initialize(copy_containers(normalize_values(dict(self.values or {}))))
 
     @property
     def value(self) -> T:
@@ -112,20 +120,22 @@ class InteractiveSession(Generic[T]):
     def params(self) -> Dict[str, Any]:
         if self._applied_error is not None:
             raise RuntimeError(self._applied_error.message)
-        return dict(self._params)
+        return copy_containers(self._params)
 
     @property
     def snapshot(self) -> Dict[str, Any]:
-        return {
-            "protocol_version": INTERACTIVE_PROTOCOL_VERSION,
-            "schema": self._schema.to_dict() if self._schema is not None else None,
-            "draft_values": dict(self._draft_values),
-            "applied_values": dict(self._applied_values),
-            "selected_params": None if self._applied_error is not None else dict(self._params),
-            "mode": {"auto_apply": self.auto_apply},
-            "status": self._status(),
-            "error": self._snapshot_error(),
-        }
+        return copy_containers(
+            {
+                "protocol_version": INTERACTIVE_PROTOCOL_VERSION,
+                "schema": self._schema.to_dict() if self._schema is not None else None,
+                "draft_values": self._draft_values,
+                "applied_values": self._applied_values,
+                "selected_params": None if self._applied_error is not None else self._params,
+                "mode": {"auto_apply": self.auto_apply},
+                "status": self._status(),
+                "error": self._snapshot_error(),
+            }
+        )
 
     def dispatch(self, action: Mapping[str, Any]) -> Dict[str, Any]:
         protocol_version = action.get("protocol_version")
@@ -137,7 +147,7 @@ class InteractiveSession(Generic[T]):
 
         action_type = action.get("type")
         if action_type == "set_value":
-            self._set_value(str(action["path"]), action.get("value"))
+            self._set_value(str(action["path"]), copy_containers(action.get("value")))
             return self.snapshot
         if action_type == "reset":
             self._reset()
@@ -173,7 +183,9 @@ class InteractiveSession(Generic[T]):
         for parameter in parameters:
             if parameter.path in self._seed_values:
                 context = _context_for(parameters, selected_values, parameter.path)
-                self._memory.remember(parameter, selected_values[parameter.path], context)
+                value = selected_values[parameter.path]
+                self._picked_options[parameter.path] = _listed_choices(parameter, value)
+                self._memory.remember(parameter, value, context)
 
     def _set_value(self, path: str, value: Any) -> None:
         if self._schema is None:
@@ -197,6 +209,7 @@ class InteractiveSession(Generic[T]):
             if parameter.path in self._draft_values:
                 prefix_values[parameter.path] = self._draft_values[parameter.path]
         self._user_values[path] = value
+        self._picked_options[path] = _listed_choices(current_parameter, value)
         self._memory.remember(current_parameter, value, _context_for(current_parameters, prefix_values, path))
 
         try:
@@ -224,6 +237,7 @@ class InteractiveSession(Generic[T]):
 
     def _reset(self) -> None:
         self._memory = BranchChoiceMemory()
+        self._picked_options = {}
         self._user_values = dict(self._seed_values)
         try:
             schema, selected_values = self._build_values(dict(self._baseline_values))
@@ -279,13 +293,16 @@ class InteractiveSession(Generic[T]):
                 values[missing.path] = missing.selected_value
                 continue
 
-            found, value = self._memory.latest_compatible(missing, _context_for(parameters, values, missing.path))
+            accepts = partial(self._accepts, missing.path, preceding_values=dict(values))
+            found, value = self._memory.latest_accepted(
+                missing, _context_for(parameters, values, missing.path), accepts
+            )
             if found:
                 values[missing.path] = value
-            elif missing.path in self._user_values and self._is_compatible_user_value(
-                missing,
-                self._user_values[missing.path],
-                values,
+            elif (
+                missing.path in self._user_values
+                and self._still_offered(missing, self._user_values[missing.path])
+                and accepts(self._user_values[missing.path])
             ):
                 # A value the user set survives an upstream edit while it is
                 # still compatible. Exact-context branch memory above stays
@@ -296,23 +313,23 @@ class InteractiveSession(Generic[T]):
                 # a default that depends on an upstream choice follows it.
                 values[missing.path] = missing.selected_value
 
-    def _is_compatible_user_value(
-        self,
-        parameter: ParameterInfo,
-        value: Any,
-        preceding_values: Mapping[str, Any],
-    ) -> bool:
-        if value is not None:
-            return is_compatible_value(parameter, value)
+    def _still_offered(self, parameter: ParameterInfo, value: Any) -> bool:
+        """Whether no choice the user picked from an option list is missing from the current one."""
+        picked = self._picked_options.setdefault(parameter.path, _listed_choices(parameter, value))
+        return parameter.options is None or all(choice in parameter.options for choice in picked)
 
-        # Explore Schema does not expose allow_none. Ask the backend whether
-        # this previously valid explicit None remains valid after the upstream
-        # edit instead of duplicating nullability rules in the controller.
-        try:
-            self._explore({**preceding_values, parameter.path: value})
-        except Exception:
-            return False
-        return True
+    def _accepts(self, path: str, value: Any, preceding_values: Mapping[str, Any]) -> bool:
+        """Whether the config takes ``value``: a refused value is never recorded, and a later error is not a refusal."""
+        tracker = ParamsTracker()
+        with suppress(Exception):
+            _run_config(
+                self.func,
+                values={**preceding_values, path: value},
+                kwargs=self._kwargs,
+                on_unknown="ignore",
+                parameter_tracker=tracker,
+            )
+        return path in tracker.params
 
     def _explore(self, values: Dict[str, Any]) -> ConfigSchema:
         schema = explore(

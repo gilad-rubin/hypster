@@ -9,7 +9,7 @@ from ._execution import (
     validate_on_unknown,
 )
 from .hp import HP
-from .utils import normalize_values, validate_config_func_signature
+from .utils import copy_containers, normalize_values, validate_config_func_signature
 
 T = TypeVar("T")
 T_co = TypeVar("T_co", covariant=True)
@@ -58,7 +58,7 @@ class _CompositeTracker:
         for tracker in self.trackers:
             record = getattr(tracker, "record_parameter", None)
             if callable(record):
-                record(**event)
+                record(**copy_containers(event))
 
     def record_nest(self, **event: Any) -> None:
         for tracker in self.trackers:
