@@ -15,6 +15,16 @@ def test_explore_is_exported_from_package() -> None:
     assert callable(getattr(hypster, "explore"))
 
 
+@pytest.mark.parametrize("name", ["ConfigSchema", "ParameterInfo", "UnknownPolicy"])
+def test_types_of_the_public_functions_are_exported_from_package(name: str) -> None:
+    from hypster import core
+    from hypster.explore import ConfigSchema, ParameterInfo
+
+    defined = {"ConfigSchema": ConfigSchema, "ParameterInfo": ParameterInfo, "UnknownPolicy": core.UnknownPolicy}
+    assert name in hypster.__all__
+    assert getattr(hypster, name) is defined[name]
+
+
 def test_explore_prints_simple_tree(capsys) -> None:
     def config(hp: HP) -> Dict[str, Any]:
         output_mode = hp.select(["text", "structured"], name="output_mode", default="text")
