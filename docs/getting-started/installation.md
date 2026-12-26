@@ -1,6 +1,6 @@
 # Installation
 
-Hypster's core package has no runtime dependencies and requires Python 3.10 or newer. The current CI matrix tests Python 3.10, 3.11, 3.12, and 3.13; see [Currently Tested Environments](../reference/currently-tested-environments.md) for the operating-system and notebook-host combinations exercised for the 0.9 line.
+Hypster's core package has no runtime dependencies and requires Python 3.10 or newer. The current CI matrix tests Python 3.10, 3.11, 3.12, and 3.13; see [Currently Tested Environments](../reference/currently-tested-environments.md) for the operating-system and notebook-host combinations exercised in CI.
 
 ## Install With uv
 
