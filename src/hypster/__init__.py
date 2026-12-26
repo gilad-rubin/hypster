@@ -2,8 +2,8 @@
 
 from . import field
 from ._version import __version__
-from .core import ConfigFunc, InstantiationOutput, instantiate, instantiate_with_params
-from .explore import explore
+from .core import ConfigFunc, InstantiationOutput, UnknownPolicy, instantiate, instantiate_with_params
+from .explore import ConfigSchema, ParameterInfo, explore
 from .field_spec import FieldSpec
 from .hp import HP
 from .hp_calls import HPCallError
@@ -18,7 +18,10 @@ __all__ = [
     "instantiate_with_params",
     "InstantiationOutput",
     "InteractiveResult",
+    "UnknownPolicy",
     "explore",
+    "ConfigSchema",
+    "ParameterInfo",
     "interact",
     "ConfigFunc",
     "__version__",

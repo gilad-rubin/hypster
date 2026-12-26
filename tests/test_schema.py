@@ -1,6 +1,7 @@
 """Tests for hp.schema() and SchemaField."""
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -182,7 +183,8 @@ def test_schema_field_required_round_trips_through_dict():
 
 # --- SchemaField.may_be_empty: an explicit empty value is valid only where declared ---
 
-EMPTY_VALUES = [None, "", "   ", []]
+EMPTY_VALUES = [None, "", "   "]
+EMPTY_LISTS = [[], ()]
 DUE = SchemaField(key="due", value_type="date")
 
 
@@ -196,6 +198,21 @@ def test_a_field_that_may_be_empty_accepts_an_explicit_empty_value(empty):
 def test_a_field_that_may_not_be_empty_refuses_an_explicit_empty_value_by_name(empty):
     field = SchemaField(key="district", value_type="enum", possible_values=["North", "South"])
     assert field.check(empty) == "district: may not be empty"
+
+
+@pytest.mark.parametrize("empty", [*EMPTY_VALUES, *EMPTY_LISTS])
+def test_an_empty_list_is_an_empty_value_of_a_multi_valued_field(empty):
+    field = SchemaField(key="tags", value_type="enum", possible_values=["a", "b"], multi_valued=True)
+    assert field.check(empty) == "tags: may not be empty"
+    assert replace(field, may_be_empty=True).check(empty) is None
+
+
+@pytest.mark.parametrize("may_be_empty", [True, False])
+@pytest.mark.parametrize("value_type", ["text", "enum", "number", "date"])
+@pytest.mark.parametrize("value", [*EMPTY_LISTS, ["a"], ("a", "b")])
+def test_a_single_valued_field_refuses_any_list_whether_or_not_it_may_be_empty(value, value_type, may_be_empty):
+    field = SchemaField(key="status", value_type=value_type, may_be_empty=may_be_empty)
+    assert field.check(value) == f"status: expected one value, got {value!r}"
 
 
 @pytest.mark.parametrize(

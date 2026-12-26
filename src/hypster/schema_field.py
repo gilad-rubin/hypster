@@ -82,11 +82,12 @@ class SchemaField:
     def check(self, value: Any) -> str | None:
         """Why ``value`` is not a value of this field, or ``None`` when it is.
 
-        An explicit empty value (``is_empty``) is valid only where the field
-        may be empty. Any other value must fit ``value_type`` (a list of them
-        when ``multi_valued``) and, for an enum with ``possible_values``, be
-        one of them. Whether a value must be given at all is the caller's.
+        It must fit ``value_type`` and ``possible_values``. A list fits only a
+        ``multi_valued`` field, and an empty value (``is_empty``) only one that
+        may be empty. Whether a value must be given at all is the caller's.
         """
+        if not self.multi_valued and isinstance(value, (list, tuple)):
+            return f"{self.key}: expected one value, got {value!r}"
         if is_empty(value):
             return None if self.may_be_empty else f"{self.key}: may not be empty"
         if not self.multi_valued:
