@@ -49,7 +49,7 @@ Round-trip with `.to_dict()` / `SchemaField.from_dict(data)`.
 
 ## Empty values and `check`
 
-`may_be_empty` says whether "nothing" is a value the field may hold. An explicit empty value is `None`, a blank string or, on a multi-valued field, an empty list (`hypster.schema_field.is_empty`). On a field that holds one value, any list is a wrong value, never an empty one. `may_be_empty` is apart from `required`: required says a value must be given, `may_be_empty` says whether an empty one counts.
+`may_be_empty` says whether "nothing" is a value the field may hold. An explicit empty value is `None`, a blank string or, on a multi-valued field, an empty list or tuple (`hypster.is_empty`). On a field that holds one value, any list is a wrong value, never an empty one. `may_be_empty` is apart from `required`: required says a value must be given, `may_be_empty` says whether an empty one counts.
 
 `field.check(value)` returns why a value is not one of the field's values, naming the field, or `None` when it is:
 

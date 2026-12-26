@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SchemaField.may_be_empty`: whether an explicit empty value (`None`, a blank string or an empty list) is one of the field's values. It round-trips through `to_dict`/`from_dict` (left out of the dict when false, so existing pins stay byte-stable), appears in `explore`'s `schema_fields` metadata and in `@hypster/react`'s `SchemaField` type and schema summary, and makes `to_json_schema()` admit `null`. A non-boolean value is refused when the field is built.
 - `SchemaField.check(value)`: why a value is not one of the field's values (empty where it may not be, wrong type, outside `possible_values`), naming the field, or `None` when it is.
 - `ConfigSchema`, `ParameterInfo` and `UnknownPolicy`, the types `explore()` returns and `instantiate()` takes, can be imported from `hypster`.
+- `normalize_values`, which flattens a `values=` mapping into dotted parameter paths, and `is_empty`, which says whether a schema value is empty (`None`, a blank string, `[]` or `()`), can be imported from `hypster`. The old module paths still work.
+
+### Changed
+- **Breaking:** a caller value that contradicts `hp.nest(..., values=...)` raises `HPCallError` under every `on_unknown` policy. The caller's value used to be discarded without a word. Remove the caller value, or move the default into the child so callers can change it. Repeating the same value is accepted, so recorded params replay as before. The check also covers pins of an outer and an inner `hp.nest()` that disagree.
+- In `interact()`, a value the user set waits while a branch pins that parameter to something else, and returns when the pin is gone. The draft used to show the user's value while the config ran with the pin.
 
 ### Fixed
 - `SchemaField.check` refuses an empty list or tuple on a field that is not `multi_valued`, as it does any other list. It took `[]` as an empty value, so a single-valued field with `may_be_empty=True` accepted it.

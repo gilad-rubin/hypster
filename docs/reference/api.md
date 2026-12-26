@@ -26,6 +26,8 @@ from hypster import (
     instantiate,
     instantiate_with_params,
     interact,
+    is_empty,
+    normalize_values,
 )
 ```
 {% endcode %}
@@ -394,7 +396,7 @@ instantiate(parent, values={"child.x": 2})
 
 Nested dictionaries are normalized to the same dotted paths, so `values={"child": {"x": 2}}` is also valid. The scope name itself is not a parameter leaf: `values={"child": 2}` raises as unknown or unreachable.
 
-Explicit child-local `values=` passed to `hp.nest(child, name="child", values=...)` are validated after the child config runs. Unknown or unreachable child keys raise instead of being ignored.
+Explicit child-local `values=` passed to `hp.nest(child, name="child", values=...)` are validated after the child config runs. Unknown or unreachable child keys raise instead of being ignored. A caller value that differs from one of them for the same parameter raises `HPCallError` under every `on_unknown` policy; an equal one is accepted.
 
 ## HP.rules
 
@@ -469,6 +471,23 @@ def config(hp: HP) -> list[SchemaField]:
 {% endcode %}
 
 `SchemaField(key, value_type, description="", label="", multi_valued=False, possible_values=None, unit=None, required=False)` with `value_type` one of `"text" | "enum" | "number" | "date"`. `required` marks the field as mandatory for consumers that gate on it; it round-trips through `.to_dict()`/`.from_dict()` but is not emitted by `.to_json_schema()` — JSON Schema expresses requiredness as a `required` array on the parent object, so schema assemblers read the flag and build that array themselves. Each field converts to a JSON Schema property via `.to_json_schema()` (for structured-LLM output requests) and round-trips with `.to_dict()`/`.from_dict()`. `explore(..., return_schema=True)` records schema values as `kind="schema"` with `metadata["schema_fields"]` for form renderers. See [Schema](../in-depth/hp-call-types/schema.md).
+
+## is_empty
+
+`is_empty(value) -> bool` says whether a value is empty in the sense of `SchemaField.may_be_empty`: `None`, an empty or whitespace-only string, `[]`, or `()`. Everything else is not empty, including `0`, `False`, `{}`, `set()`, and a sequence that holds an empty item.
+
+## normalize_values
+
+`normalize_values(values) -> dict` flattens a `values=` mapping into dotted parameter paths, as `instantiate()` does. `None` and an empty mapping give `{}`; lists stay as they are. It raises `ValueError` for a non-mapping, an invalid path segment, or a path given twice.
+
+{% code overflow="wrap" %}
+```python
+from hypster import normalize_values
+
+normalize_values({"model": {"depth": 3}, "model.head.bias": False})
+# => {"model.depth": 3, "model.head.bias": False}
+```
+{% endcode %}
 
 ## HP.collect
 

@@ -15,6 +15,7 @@ from .hp_calls import (
     HPCallError,
     IntValidator,
     MultiValidator,
+    NestedValueConflictError,
     SelectValidator,
     TextValidator,
 )
@@ -22,6 +23,7 @@ from .rules import coerce_rules, rules_to_jsonable
 from .schema_field import coerce_schema_fields, schema_fields_to_jsonable
 from .utils import (
     normalize_values,
+    same_recorded_value,
     validate_config_func_signature,
     validate_identifier_name,
     validate_metadata,
@@ -122,6 +124,7 @@ class HP:
     ):
         """HP is created by instantiate() - users don't instantiate directly."""
         self.values = values or {}
+        self._pinned_over: Dict[str, List[Any]] = {}
         self.parameter_tracker = parameter_tracker
         self.value_provider = value_provider
         self.namespace_stack: List[str] = []  # For nested name prefixes
@@ -155,6 +158,12 @@ class HP:
             return self.values[full_path], True
 
         return None, False
+
+    def _refuse_conflict(self, name: str, full_path: str, selected: Any, record: Callable[[Any], Any]) -> None:
+        """Refuse an outer statement whose recorded form differs from the selected pin."""
+        for stated in self._pinned_over.get(name, ()):
+            if not same_recorded_value(record(stated), selected):
+                raise NestedValueConflictError(full_path)
 
     def _provide_value(
         self,
@@ -245,20 +254,23 @@ class HP:
             )
             if provided is not NOT_PROVIDED:
                 value, found = provided, True
-        raw_value = value if found else default
-        if raw_value is None:
-            if not allow_none:
-                raise HPCallError(
-                    full_path,
-                    "None is only allowed when allow_none=True. "
-                    "How to fix: pass allow_none=True, or provide a non-None value.",
-                )
-            validated_value = None
-        else:
-            validated_value = validator.validate_value(raw_value, full_path, strict=strict)
 
-        if validated_value is not None and (min is not None or max is not None):
-            validator.validate_bounds(validated_value, min, max, full_path)
+        def validate(raw_value: Any) -> Any:
+            if raw_value is None:
+                if not allow_none:
+                    raise HPCallError(
+                        full_path,
+                        "None is only allowed when allow_none=True. "
+                        "How to fix: pass allow_none=True, or provide a non-None value.",
+                    )
+                return None
+            validated = validator.validate_value(raw_value, full_path, strict=strict)
+            if min is not None or max is not None:
+                validator.validate_bounds(validated, min, max, full_path)
+            return validated
+
+        validated_value = validate(value if found else default)
+        self._refuse_conflict(name, full_path, validated_value, validate)
 
         metadata = validate_metadata(metadata, param_path=full_path)
         self._record_parameter(
@@ -303,10 +315,15 @@ class HP:
 
         multi_validator = MultiValidator(element_validator)
         value, found = self._get_value_for_param(name)
-        validated_values = multi_validator.validate_value(value if found else default, full_path, strict=strict)
 
-        if min is not None or max is not None:
-            multi_validator.validate_bounds(validated_values, min, max, full_path)
+        def validate(raw_values: Any) -> List[Any]:
+            validated = multi_validator.validate_value(raw_values, full_path, strict=strict)
+            if min is not None or max is not None:
+                multi_validator.validate_bounds(validated, min, max, full_path)
+            return validated
+
+        validated_values = validate(value if found else default)
+        self._refuse_conflict(name, full_path, validated_values, validate)
 
         metadata = validate_metadata(metadata, param_path=full_path)
         self._record_parameter(
@@ -368,8 +385,12 @@ class HP:
                 )
             chosen = actual_default
 
-        validate_select_choice(chosen, param_path=full_path, allow_none=allow_none)
-        validated_key = SelectValidator().validate_value(chosen, option_keys, options_only, full_path)
+        def validate(choice: Any) -> Any:
+            validate_select_choice(choice, param_path=full_path, allow_none=allow_none)
+            return SelectValidator().validate_value(choice, option_keys, options_only, full_path)
+
+        validated_key = validate(chosen)
+        self._refuse_conflict(name, full_path, validated_key, validate)
         metadata = validate_metadata(metadata, param_path=full_path)
         self._record_parameter(
             path=full_path,
@@ -406,15 +427,19 @@ class HP:
         actual_default = list(default or [])
 
         value, found = self._get_value_for_param(name)
-        chosen_list = value if found else actual_default
-        if not isinstance(chosen_list, list):
-            raise HPCallError(full_path, f"expected list but got {type(chosen_list).__name__} ({chosen_list})")
 
-        validator = SelectValidator()
-        validated_keys = []
-        for i, item in enumerate(chosen_list):
-            validate_select_choice(item, param_path=f"{full_path}[{i}]", allow_none=allow_none)
-            validated_keys.append(validator.validate_value(item, option_keys, options_only, f"{full_path}[{i}]"))
+        def validate(chosen_list: Any) -> List[Any]:
+            if not isinstance(chosen_list, list):
+                raise HPCallError(full_path, f"expected list but got {type(chosen_list).__name__} ({chosen_list})")
+            validator = SelectValidator()
+            keys = []
+            for i, item in enumerate(chosen_list):
+                validate_select_choice(item, param_path=f"{full_path}[{i}]", allow_none=allow_none)
+                keys.append(validator.validate_value(item, option_keys, options_only, f"{full_path}[{i}]"))
+            return keys
+
+        validated_keys = validate(value if found else actual_default)
+        self._refuse_conflict(name, full_path, validated_keys, validate)
 
         metadata = validate_metadata(metadata, param_path=full_path)
         self._record_parameter(
@@ -442,7 +467,9 @@ class HP:
         metadata: Optional[Dict[str, Any]] = None,
         **kwargs: Any,
     ) -> Any:
-        """Nest another configuration function."""
+        """Nest another configuration function.
+
+        ``values`` pins child parameters: a caller may repeat a pin, but a different value raises."""
         # Validate the name before building the path: joining the namespace
         # stack with a non-string name would raise a raw TypeError.
         if name is None:
@@ -472,9 +499,13 @@ class HP:
 
         explicit_values = normalize_values(values) if values else {}
 
-        # Merge with explicit values if provided
-        if explicit_values:
-            nested_values.update(explicit_values)
+        pinned_over = {
+            key[len(prefix) :]: list(stated) for key, stated in self._pinned_over.items() if key.startswith(prefix)
+        }
+        for key, value in explicit_values.items():
+            if key in nested_values:
+                pinned_over.setdefault(key, []).append(nested_values[key])
+            nested_values[key] = value
 
         metadata = validate_metadata(metadata, param_path=full_path)
 
@@ -486,6 +517,7 @@ class HP:
             parameter_tracker=self.parameter_tracker,
             value_provider=self.value_provider,
         )
+        nested_hp._pinned_over = pinned_over
         nested_hp.namespace_stack = self.namespace_stack + [name]
         nested_hp.called_params = self.called_params  # Share called_params tracking
         nested_hp.nested_scope_paths = self.nested_scope_paths
@@ -921,6 +953,8 @@ class HP:
 
         value, found = self._get_value_for_param(name)
         rules_value = coerce_rules(value if found else (default or []))
+        recorded_rules = rules_to_jsonable(rules_value)
+        self._refuse_conflict(name, full_path, recorded_rules, lambda raw: rules_to_jsonable(coerce_rules(raw)))
 
         metadata = validate_metadata(metadata, param_path=full_path)
         rules_metadata: Dict[str, Any] = {
@@ -936,7 +970,7 @@ class HP:
             name=name,
             kind="rules",
             default_value=rules_to_jsonable(default or []),
-            selected_value=rules_to_jsonable(rules_value),
+            selected_value=recorded_rules,
             options=None,
             minimum=None,
             maximum=None,
@@ -959,6 +993,10 @@ class HP:
 
         value, found = self._get_value_for_param(name)
         schema_value = coerce_schema_fields(value if found else (default or []))
+        recorded_fields = schema_fields_to_jsonable(schema_value)
+        self._refuse_conflict(
+            name, full_path, recorded_fields, lambda raw: schema_fields_to_jsonable(coerce_schema_fields(raw))
+        )
 
         metadata = validate_metadata(metadata, param_path=full_path)
         # "schema_fields", not "field_specs": CONTEXT.md reserves "Field Spec"
@@ -974,7 +1012,7 @@ class HP:
             name=name,
             kind="schema",
             default_value=schema_fields_to_jsonable(default or []),
-            selected_value=schema_fields_to_jsonable(schema_value),
+            selected_value=recorded_fields,
             options=None,
             minimum=None,
             maximum=None,

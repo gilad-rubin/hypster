@@ -92,6 +92,10 @@ instantiate(
 
 Hypster raises even when the duplicate values are identical. A single canonical path keeps experiment logs and replay payloads unambiguous.
 
+## Pinned Child Values
+
+A parent can pin a child parameter with `hp.nest(child, name="child", values={"x": 5})`. `values={"child.x": 5}` is accepted, and `values={"child.x": 6}` raises `HPCallError` under every `on_unknown` policy. See [Child-Local Values](nest.md#child-local-values).
+
 ## Conditional Reachability
 
 Only parameters touched by the active branch may appear in `values=`.

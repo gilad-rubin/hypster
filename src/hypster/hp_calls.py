@@ -11,6 +11,17 @@ class HPCallError(ValueError):
         super().__init__(f"Parameter '{param_path}': {message}")
 
 
+class NestedValueConflictError(HPCallError):
+    """A caller and ``hp.nest(values=...)`` state different values for one parameter."""
+
+    def __init__(self, param_path: str):
+        super().__init__(
+            param_path,
+            "conflicts with hp.nest(values=...). Remove the caller value or move the default into the child.",
+        )
+        self.param_path = param_path
+
+
 class ParameterValidator:
     """Base class for parameter validation."""
 

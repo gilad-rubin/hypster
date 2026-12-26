@@ -4,7 +4,7 @@ Hypster validates names, values, paths, and branch reachability before it treats
 
 ## Public Exception Surface
 
-Public validation failures raise `ValueError`. Failures inside an `hp.*` call — missing default, type mismatch, bounds violation, `None` handling, select/rules/schema validation — raise `hypster.HPCallError`, a `ValueError` subclass whose message always starts with `Parameter '<path>':`. Catch `ValueError` at the boundary for full coverage, or `HPCallError` when you only want parameter-level failures:
+Public validation failures raise `ValueError`. Failures inside an `hp.*` call — missing default, type mismatch, bounds violation, `None` handling, select/rules/schema validation, a caller value that contradicts `hp.nest(values=...)` — raise `hypster.HPCallError`, a `ValueError` subclass whose message always starts with `Parameter '<path>':`. Catch `ValueError` at the boundary for full coverage, or `HPCallError` when you only want parameter-level failures:
 
 {% code overflow="wrap" %}
 ```python
