@@ -61,20 +61,29 @@ See the [installation guide](https://gilad-rubin.gitbook.io/hypster/getting-star
 Define a configuration function and instantiate it with overrides:
 
 ```python
+from dataclasses import dataclass
+
 from hypster import HP, explore, instantiate
-from my_app.llms import LLMClient
 
 
-def llm_config(hp: HP) -> LLMClient:
+@dataclass
+class LLMSettings:
+    model_name: str
+    temperature: float
+    max_tokens: int
+
+
+def llm_config(hp: HP) -> LLMSettings:
     model_name = hp.select(["gpt-5.5", "gpt-5.5-mini"], name="model_name")
     temperature = hp.float(0.7, name="temperature", min=0.0, max=1.0)
     max_tokens = hp.int(256, name="max_tokens", min=1, max=4096)
 
-    return LLMClient(
+    return LLMSettings(
         model_name=model_name,
         temperature=temperature,
         max_tokens=max_tokens,
     )
+
 
 explore(llm_config)
 # llm_config
@@ -82,13 +91,16 @@ explore(llm_config)
 # ├── temperature: float = 0.7  (0.0-1.0)
 # └── max_tokens: int = 256  (1-4096)
 
-llm = instantiate(
+settings = instantiate(
     llm_config,
-    values={"model_name": "gpt-5.5", "temperature": 0.2},
+    values={"model_name": "gpt-5.5-mini", "temperature": 0.2},
 )
 
-response = llm.invoke("How's your day going?")
+print(settings)
+# LLMSettings(model_name='gpt-5.5-mini', temperature=0.2, max_tokens=256)
 ```
+
+`instantiate()` returns whatever the config function returns, so a config can build your own client or model instead of a dataclass.
 
 Use `explore(..., values=...)` to inspect a specific conditional branch before you instantiate it, or `explore(..., return_schema=True)` to get a JSON-serializable schema object.
 
