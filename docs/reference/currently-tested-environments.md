@@ -20,13 +20,13 @@ The 0.9 real-host harness builds a wheel, installs it into a clean Python 3.13 k
 
 | Host proof | Current pinned environment | Browser |
 | --- | --- | --- |
-| JupyterLab | JupyterLab 4.5.9, anywidget 0.11.0, ipywidgets 8.1.8, jupyterlab-widgets 3.0.16, Playwright 1.61.0 | Playwright Chromium |
-| Notebook 7 | Notebook 7.5.7, JupyterLab 4.5.9, anywidget 0.11.0, ipywidgets 8.1.8, jupyterlab-widgets 3.0.16, Playwright 1.61.0 | Playwright Firefox |
+| JupyterLab | JupyterLab 4.5.11, anywidget 0.11.0, ipywidgets 8.1.8, jupyterlab-widgets 3.0.16, Playwright 1.61.0 | Playwright Chromium |
+| Notebook 7 | Notebook 7.5.8, JupyterLab 4.5.11, anywidget 0.11.0, ipywidgets 8.1.8, jupyterlab-widgets 3.0.16, Playwright 1.61.0 | Playwright Firefox |
 | VS Code Desktop | Ubuntu 24.04, VS Code 1.128.0, Electron 42.5.0, Chromium 148.0.7778.271, Python 3.13.13, Node.js 24.18.0, npm 11.16.0, Python extension 2026.4.0, Jupyter extension 2025.9.1, Notebook Renderers 1.3.0, anywidget 0.11.0 | VS Code's Electron webview |
 
-The web-host matrix passed on 12 July 2026 in [Notebook hosts run 29195385284](https://github.com/gilad-rubin/hypster/actions/runs/29195385284). The VS Code matrix passed on the same date in [VS Code host run 29195330706](https://github.com/gilad-rubin/hypster/actions/runs/29195330706). Each run retains setup versions and host evidence as workflow artifacts.
+The web-host matrix passed on 26 December 2026 in [Notebook hosts run 52006109522](https://github.com/gilad-rubin/hypster/actions/runs/52006109522). The VS Code matrix passed on 12 July 2026 in [VS Code host run 29195330706](https://github.com/gilad-rubin/hypster/actions/runs/29195330706). Each run retains setup versions and host evidence as workflow artifacts.
 
-Notebook 7.6.0 with JupyterLab 4.6.1 produced a frontend exception before any Hypster cell executed. The 0.9 harness therefore pins the newest prior coherent pair it proved green: Notebook 7.5.7 with JupyterLab 4.5.9. This is a recorded test boundary, not a claim that every other patch is incompatible.
+Notebook 7.6.0 with JupyterLab 4.6.1 produced a frontend exception in Firefox before any Hypster cell executed, and Notebook 7.6.6 and 7.7.0 still do ([jupyter/notebook#7862](https://github.com/jupyter/notebook/issues/7862)). The harness therefore pins the newest pair it proved green: Notebook 7.5.8 with JupyterLab 4.5.11. This is a recorded test boundary, not a claim that every other patch is incompatible.
 
 ## Experimental React Renderer Matrix
 
