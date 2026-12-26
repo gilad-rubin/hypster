@@ -236,6 +236,19 @@ def _validate_metadata_depth(*, param_path: str, location: str, depth: int) -> N
         )
 
 
+def same_recorded_value(left: Any, right: Any) -> bool:
+    """Compare recorded values as JSON does: 1 equals 1.0 but not True, and a tuple equals a list."""
+    if left is right:
+        return True
+    if isinstance(left, Mapping) and isinstance(right, Mapping):
+        return left.keys() == right.keys() and all(same_recorded_value(left[key], right[key]) for key in left)
+    if isinstance(left, (list, tuple)) and isinstance(right, (list, tuple)):
+        return len(left) == len(right) and all(map(same_recorded_value, left, right))
+    if isinstance(left, float) and isinstance(right, float) and math.isnan(left) and math.isnan(right):
+        return True
+    return isinstance(left, bool) == isinstance(right, bool) and bool(left == right)
+
+
 def normalize_values(values: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
     """Flatten nested values into dotted paths and reject duplicate paths."""
     if values is None:

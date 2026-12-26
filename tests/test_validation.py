@@ -1,9 +1,12 @@
 """Test parameter validation and error messages."""
 
+from types import MappingProxyType
 from typing import Any, Dict
 
 import pytest
 
+import hypster
+import hypster.utils
 from hypster import HP, instantiate
 
 
@@ -65,3 +68,52 @@ def test_bounds_validation_error() -> None:
 
     with pytest.raises(ValueError, match="below minimum bound 0"):
         instantiate(config, values={"value": -10})
+
+
+def test_normalize_values_is_public() -> None:
+    assert "normalize_values" in hypster.__all__
+    assert hypster.normalize_values is hypster.utils.normalize_values
+
+
+@pytest.mark.parametrize("values", [None, {}, MappingProxyType({}), {"model": {}}])
+def test_normalize_values_turns_no_values_into_an_empty_dict(values: Any) -> None:
+    assert hypster.normalize_values(values) == {}
+
+
+def test_normalize_values_returns_a_new_flat_dict() -> None:
+    values = {"lr": 0.1, "model.depth": 3}
+
+    normalized = hypster.normalize_values(values)
+
+    assert normalized == values
+    assert normalized is not values
+
+
+def test_normalize_values_flattens_mappings_and_leaves_lists_untouched() -> None:
+    layers = [{"size": 8}, {"size": 16}]
+    values = {"model": {"encoder": MappingProxyType({"layers": layers})}, "model.head": {"bias": False}, "seed": None}
+
+    normalized = hypster.normalize_values(values)
+
+    assert normalized == {"model.encoder.layers": layers, "model.head.bias": False, "seed": None}
+    assert normalized["model.encoder.layers"] is layers
+    assert set(values) == {"model", "model.head", "seed"}
+
+
+@pytest.mark.parametrize(
+    ("values", "problem"),
+    [
+        ([("lr", 0.1)], "expected a dictionary"),
+        ("lr", "expected a dictionary"),
+        ({"learning-rate": 0.1}, "valid Python identifiers"),
+        ({"model..depth": 1}, "valid Python identifiers"),
+        ({"model.class": 1}, "Python keyword"),
+        ({3: 1}, "must be strings"),
+        ({"model": {"encoder.depth": 1}}, "nested values key"),
+        ({"model": {3: 1}}, "must be strings"),
+        ({"model.depth": 1, "model": {"depth": 1}}, "Duplicate value for 'model.depth'"),
+    ],
+)
+def test_normalize_values_refuses_invalid_values(values: Any, problem: str) -> None:
+    with pytest.raises(ValueError, match=problem):
+        hypster.normalize_values(values)

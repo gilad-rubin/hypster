@@ -10,6 +10,7 @@ from hypster._execution import (
 )
 from hypster.core import ConfigFunc, UnknownPolicy, instantiate_with_params
 from hypster.explore import ConfigSchema, ParameterInfo, explore
+from hypster.hp_calls import NestedValueConflictError
 from hypster.utils import normalize_values
 
 from .branch_memory import BranchChoiceMemory, is_compatible_value
@@ -160,11 +161,11 @@ class InteractiveSession(Generic[T]):
         return error.to_dict() if error is not None else None
 
     def _initialize(self, values: Dict[str, Any]) -> None:
+        self._seed_values = dict(values)
+        self._user_values = dict(self._seed_values)
         schema, selected_values = self._build_values(values)
         parameters = _parameters(schema)
         self._baseline_values = dict(selected_values)
-        self._seed_values = dict(values)
-        self._user_values = dict(self._seed_values)
         self._remember_seed_values(parameters, selected_values)
         self._apply(schema, selected_values)
 
@@ -257,12 +258,26 @@ class InteractiveSession(Generic[T]):
 
     def _build_values(self, pinned_values: Dict[str, Any]) -> tuple[ConfigSchema, Dict[str, Any]]:
         values = dict(pinned_values)
+        overruled: set[str] = set()
         while True:
-            schema = self._explore(values)
+            try:
+                schema = self._explore(values)
+            except NestedValueConflictError as conflict:
+                path = conflict.param_path
+                stated_now = path in pinned_values and path in self._user_values
+                if path not in values or path in overruled or stated_now:
+                    raise
+                del values[path]
+                overruled.add(path)
+                continue
             parameters = _parameters(schema)
             missing = next((parameter for parameter in parameters if parameter.path not in values), None)
             if missing is None:
                 return schema, values
+
+            if missing.path in overruled:
+                values[missing.path] = missing.selected_value
+                continue
 
             found, value = self._memory.latest_compatible(missing, _context_for(parameters, values, missing.path))
             if found:

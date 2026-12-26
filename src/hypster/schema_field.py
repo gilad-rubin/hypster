@@ -10,7 +10,9 @@ _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 def is_empty(value: Any) -> bool:
-    """An explicit empty value: ``None``, a blank string, or an empty list."""
+    """Whether a schema field's value is empty: ``None``, a blank string, ``[]`` or ``()``.
+
+    ``0``, ``False``, ``{}`` and an empty set are not empty."""
     if value is None:
         return True
     if isinstance(value, str):

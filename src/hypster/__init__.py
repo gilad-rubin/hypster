@@ -9,7 +9,8 @@ from .hp import HP
 from .hp_calls import HPCallError
 from .interactive import InteractiveResult, interact
 from .rules import And, Group, Leaf, Not, Or, Rule
-from .schema_field import SchemaField
+from .schema_field import SchemaField, is_empty
+from .utils import normalize_values
 
 __all__ = [
     "HP",
@@ -34,4 +35,6 @@ __all__ = [
     "FieldSpec",
     "SchemaField",
     "field",
+    "is_empty",
+    "normalize_values",
 ]

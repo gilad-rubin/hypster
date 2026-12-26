@@ -5,6 +5,8 @@ from dataclasses import replace
 
 import pytest
 
+import hypster
+import hypster.schema_field
 from hypster import SchemaField, instantiate_with_params
 from hypster.explore import explore
 
@@ -289,3 +291,18 @@ def test_to_json_schema_may_be_empty_admits_null():
         key="district", value_type="enum", possible_values=["North"], description="The district.", may_be_empty=True
     ).to_json_schema()
     assert prop == {"anyOf": [{"type": "string", "enum": ["North"]}, {"type": "null"}], "description": "The district."}
+
+
+def test_is_empty_is_public():
+    assert "is_empty" in hypster.__all__
+    assert hypster.is_empty is hypster.schema_field.is_empty
+
+
+@pytest.mark.parametrize("value", [None, "", " ", "\n\t ", [], ()])
+def test_is_empty_accepts_the_schema_empty_values(value):
+    assert hypster.is_empty(value) is True
+
+
+@pytest.mark.parametrize("value", [0, 0.0, False, {}, set(), frozenset(), b"", "0", " a ", [None], [""], (None,), [[]]])
+def test_is_empty_refuses_every_other_value(value):
+    assert hypster.is_empty(value) is False

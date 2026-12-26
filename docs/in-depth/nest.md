@@ -44,14 +44,14 @@ hp.nest(
 | --- | --- |
 | `child` | Config function whose first parameter is `hp`. |
 | `name` | Scope name. Must be a valid Python identifier. |
-| `values` | Child-local values merged into the nested call. |
+| `values` | Child-local values the parent pins. A caller may repeat them, never contradict them. |
 | `description` | Optional human-readable text recorded on the nested group's schema node. |
 | `metadata` | Opaque JSON-compatible hints recorded on the nested group's schema node. |
 | `**kwargs` | Execution arguments forwarded to the child. |
 
 ## Child-Local Values
 
-`values=` inside `hp.nest()` is local to the child and is merged after parent-provided values for that child. Use it when the parent intentionally fixes or supplies child defaults.
+`values=` inside `hp.nest()` pins child parameters. Keys are local to the child. Use it when the parent intentionally fixes what the child sees.
 
 {% code overflow="wrap" %}
 ```python
@@ -60,14 +60,20 @@ def parent(hp: HP):
         optimizer_config,
         name="optimizer",
         values={"learning_rate": 0.005},
-)
+    )
 
 assert instantiate(parent).learning_rate == 0.005
-assert instantiate(parent, values={"optimizer.learning_rate": 0.02}).learning_rate == 0.005
+assert instantiate(parent, values={"optimizer.learning_rate": 0.005}).learning_rate == 0.005
+
+instantiate(parent, values={"optimizer.learning_rate": 0.02})
+# HPCallError: Parameter 'optimizer.learning_rate': conflicts with hp.nest(values=...).
+# Remove the caller value or move the default into the child.
 ```
 {% endcode %}
 
-Think of this as a parent-fixed child value: the parent is choosing what the child sees. If you want callers to override the child value, leave `values=` off the `hp.nest()` call and put the default in the child parameter:
+A caller may repeat a pinned value, so the params from `instantiate_with_params()` replay unchanged. A different value raises `HPCallError` under every `on_unknown` policy, because neither side silently wins. Values are compared as the parameter records them: `1` matches `1.0` for `hp.float`, dict-backed selects compare keys, and rules and schema fields compare in their serialized form. The same check applies between the pins of an outer and an inner `hp.nest()`.
+
+If you want callers to override the child value, leave `values=` off the `hp.nest()` call and put the default in the child parameter:
 
 {% code overflow="wrap" %}
 ```python
@@ -91,7 +97,7 @@ instantiate(parent_with_typo)
 ```
 {% endcode %}
 
-Use child-local `values=` for parent-owned policy, test fixtures, or internal composition defaults that should win over caller-provided nested values.
+Use child-local `values=` for parent-owned policy, test fixtures, or internal composition choices that callers must not change.
 
 ## Execution Arguments
 

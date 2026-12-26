@@ -149,6 +149,7 @@ _Avoid_: exploration error, validation error
 - Nested-dict **Values** participate in unknown/unreachable checking as their equivalent dotted **Parameter Paths**.
 - The `on_unknown` policy applies consistently after nested-dict **Values** are interpreted as dotted **Parameter Paths**.
 - **Values** must not specify the same **Parameter Path** through both dotted keys and nested dictionaries, even when both entries have the same value; duplicates always raise as malformed input and are not controlled by `on_unknown`.
+- `hp.nest(values=...)` pins child parameters. A caller entry for the same **Parameter Path** may repeat the pin but never contradict it; a contradiction always raises and is not controlled by `on_unknown`.
 - Unknown/unreachable **Values** errors should guide users to `explore(config, values=...)` to inspect the active branch, but `instantiate` must not run extra branch exploration automatically.
 - List-backed `select` and `multi_select` parameters record their **Select Choices** in **Selected Params**.
 - Dictionary-backed `select` and `multi_select` parameters record **Select Choices** in **Selected Params**, even when the **Instantiation Value** uses mapped primitive or complex objects.

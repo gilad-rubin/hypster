@@ -4,7 +4,7 @@ from typing import Any, Dict
 
 import pytest
 
-from hypster import HP, And, Leaf, Rule, field, instantiate_with_params, interact
+from hypster import HP, And, HPCallError, Leaf, Rule, field, instantiate_with_params, interact
 
 
 def test_interact_requires_viz_extra(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -737,3 +737,72 @@ def test_interact_seed_for_a_branch_not_yet_reachable_takes_effect_when_it_opens
     result.dispatch({"protocol_version": 1, "type": "reset"})
     result.dispatch({"protocol_version": 1, "type": "set_value", "path": "strategy", "value": "agent"})
     assert result.params["instructions"] == "seeded brief"
+
+
+def _sometimes_pinned(hp: HP) -> Dict[str, Any]:
+    def child(hp: HP) -> int:
+        return hp.int(1, name="x")
+
+    mode = hp.select(["open", "pinned"], name="mode", default="open")
+    x = hp.nest(child, name="child", values={"x": 3} if mode == "pinned" else None)
+    return {"mode": mode, "x": x, "later": hp.int(0, name="later")}
+
+
+def _set(path: str, value: Any) -> Dict[str, Any]:
+    return {"protocol_version": 1, "type": "set_value", "path": path, "value": value}
+
+
+def test_interact_user_value_waits_while_a_branch_pins_that_parameter() -> None:
+    result = interact(_sometimes_pinned)
+    result.dispatch(_set("child.x", 5))
+
+    snapshot = result.dispatch(_set("mode", "pinned"))
+
+    assert snapshot["status"] == "applied"
+    assert snapshot["draft_values"] == result.params == {"mode": "pinned", "child.x": 3, "later": 0}
+
+    result.dispatch(_set("later", 1))
+    assert result.params == {"mode": "pinned", "child.x": 3, "later": 1}
+
+    result.dispatch(_set("mode", "open"))
+    assert result.params["child.x"] == 5
+
+
+def test_interact_reports_an_edit_that_contradicts_a_pin_until_it_is_undone() -> None:
+    result = interact(_sometimes_pinned, values={"mode": "pinned"})
+
+    snapshot = result.dispatch(_set("child.x", 5))
+
+    assert snapshot["status"] == "error"
+    assert snapshot["error"]["message"].startswith("Parameter 'child.x': conflicts with hp.nest(values=...)")
+    assert result.dispatch(_set("later", 1))["status"] == "error"
+
+    result.dispatch(_set("mode", "open"))
+    assert result.params["child.x"] == 5
+    result.dispatch(_set("mode", "pinned"))
+    assert result.params["child.x"] == 3
+
+
+def test_interact_refuses_a_seed_that_contradicts_a_pin() -> None:
+    with pytest.raises(HPCallError, match=r"^Parameter 'child\.x': conflicts"):
+        interact(_sometimes_pinned, values={"mode": "pinned", "child.x": 5})
+
+
+def test_interact_rederives_a_pin_in_a_reopened_group() -> None:
+    def first(hp: HP) -> int:
+        return hp.int(1, name="x")
+
+    def second(hp: HP) -> int:
+        return hp.int(1, name="z")
+
+    def config(hp: HP) -> Dict[str, Any]:
+        x = hp.nest(first, name="group")
+        size = hp.select(["small", "base"], name="size", default="small")
+        z = hp.nest(second, name="group", values={"z": 10 if size == "small" else 20})
+        return {"x": x, "size": size, "z": z}
+
+    result = interact(config)
+    result.dispatch(_set("size", "base"))
+
+    assert result.value == {"x": 1, "size": "base", "z": 20}
+    assert result.params == {"group.x": 1, "size": "base", "group.z": 20}

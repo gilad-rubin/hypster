@@ -74,7 +74,7 @@ cfg = instantiate(
 
 The nested scope name is a prefix, not a leaf value. `values={"tokenizer": "wordpiece"}` raises as unknown because it does not target `tokenizer.kind`.
 
-When you pass child-local values through `hp.nest(child, name="child", values=...)`, Hypster validates those explicit child values after the child runs. Typos and inactive child-branch keys raise instead of being ignored.
+When you pass child-local values through `hp.nest(child, name="child", values=...)`, Hypster validates those explicit child values after the child runs. Typos and inactive child-branch keys raise instead of being ignored. A caller value that differs from a child-local value for the same parameter raises too; see [Child-Local Values](../in-depth/nest.md#child-local-values).
 
 ## Pass Execution Arguments To Children
 
