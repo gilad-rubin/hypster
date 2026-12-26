@@ -38,7 +38,7 @@ concurrency:
 
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Require master
         if: github.ref != 'refs/heads/master'
@@ -113,7 +113,7 @@ jobs:
 
   test-and-build:
     needs: validate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6.0.2
 
@@ -184,7 +184,7 @@ jobs:
   publish-pypi:
     needs: [validate, test-and-build]
     if: ${{ inputs.publish_to_pypi }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment:
       name: pypi
     permissions:
@@ -215,7 +215,7 @@ jobs:
     # Dry runs (publish_to_pypi=false) therefore never create tags or releases.
     needs: [validate, test-and-build, publish-pypi]
     if: ${{ !cancelled() && needs.publish-pypi.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:

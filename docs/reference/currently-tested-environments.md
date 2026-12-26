@@ -8,9 +8,9 @@ The core suite currently runs on:
 
 | Operating system | Python versions |
 | --- | --- |
-| Ubuntu (`ubuntu-latest`) | 3.10, 3.11, 3.12, 3.13 |
-| macOS (`macos-latest`) | 3.13 |
-| Windows (`windows-latest`) | 3.13 |
+| Ubuntu (`ubuntu-24.04`) | 3.10, 3.11, 3.12, 3.13 |
+| macOS (`macos-26`) | 3.13 |
+| Windows (`windows-2025`) | 3.13 |
 
 The package metadata requires Python 3.10 or newer. The table is the narrower statement: these are the combinations exercised by [the current CI workflow](https://github.com/gilad-rubin/hypster/blob/master/.github/workflows/ci.yml).
 
