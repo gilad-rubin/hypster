@@ -7,6 +7,8 @@ uv sync --all-extras --dev
 uv run pre-commit install
 ```
 
+`pre-commit` is installed on Python 3.11 or newer; `uv sync` leaves it out on 3.10.
+
 ## Checks
 
 ```bash
