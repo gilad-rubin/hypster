@@ -46,19 +46,33 @@
 
 ## Installation
 
+Hypster needs Python 3.10 or later. Start a project with `uv` (in a project you already have, run only `uv add`):
+
 ```bash
+uv init --python 3.13 hypster-demo && cd hypster-demo
 uv add hypster
-# optional notebook visualization UI
+```
+
+Or use `pip`, in a virtual environment:
+
+```bash
+pip install hypster
+```
+
+Two extras are optional:
+
+```bash
+# notebook visualization UI
 uv add 'hypster[viz]'
-# optional HPO backend
+# HPO backend
 uv add 'hypster[optuna]'
 ```
 
-See the [installation guide](https://gilad-rubin.gitbook.io/hypster/getting-started/installation) for pip, optional extras, and development setup.
+See the [installation guide](https://gilad-rubin.gitbook.io/hypster/getting-started/installation) for all optional extras and development setup.
 
 ## Quick Start
 
-Define a configuration function and instantiate it with overrides:
+Define a configuration function and instantiate it with overrides. Save this as `quickstart.py` and run it with `uv run python quickstart.py`, or `python quickstart.py` if you used `pip`:
 
 ```python
 from dataclasses import dataclass
