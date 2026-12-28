@@ -31,7 +31,7 @@ jobs:
         run: uv sync --frozen --all-extras --dev
 
       - name: Run benchmarks
-        uses: CodSpeedHQ/action@v4
+        uses: CodSpeedHQ/action@v5
         with:
           mode: simulation
           run: uv run pytest tests/benchmarks --codspeed --no-cov
